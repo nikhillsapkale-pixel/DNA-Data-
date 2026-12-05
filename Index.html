@@ -1,0 +1,104 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA Storage Lab</title>
+<style>
+body{font-family:Arial;background:#101820;color:white;padding:18px}
+.card{background:#20313c;padding:18px;border-radius:14px;margin:15px 0}
+button{background:#159879;color:white;border:0;padding:12px;border-radius:8px;margin:5px}
+textarea{width:100%;height:150px;background:#101820;color:#9fffdc;padding:8px}
+</style>
+</head>
+<body>
+<h1>🧬 DNA Storage Lab</h1>
+<p>Our first digital DNA storage experiment.</p>
+
+<div class="card">
+<h3>1. Choose a file</h3>
+<input type="file" id="file">
+<br>
+<button onclick="encode()">Encode to DNA</button>
+</div>
+
+<div class="card">
+<h3>2. DNA Sequence</h3>
+<textarea id="dna" placeholder="DNA sequence will appear here"></textarea>
+<button onclick="downloadDNA()">Download DNA</button>
+</div>
+
+<div class="card">
+<h3>3. Decode DNA</h3>
+<button onclick="decode()">Decode file</button>
+<p id="status">Waiting...</p>
+</div>
+
+<script>
+const bases=["A","C","G","T"];
+let fileName="recovered.bin";
+
+async function encode(){
+ const f=document.getElementById("file").files[0];
+ if(!f){alert("Choose a file first");return;}
+ fileName=f.name;
+ const bytes=new Uint8Array(await f.arrayBuffer());
+ let seq="";
+ for(const b of bytes){
+  seq+=bases[(b>>6)&3];
+  seq+=bases[(b>>4)&3];
+  seq+=bases[(b>>2)&3];
+  seq+=bases[b&3];
+ }
+ document.getElementById("dna").value=
+ ">DNA|"+encodeURIComponent(fileName)+"|"+bytes.length+"\n"+seq;
+ document.getElementById("status").textContent=
+ "Encoded "+bytes.length+" bytes into "+seq.length+" DNA bases.";
+}
+
+function downloadDNA(){
+ const text=document.getElementById("dna").value;
+ if(!text){alert("Encode a file first");return;}
+ save(text,"dna-sequence.txt","text/plain");
+}
+
+function decode(){
+ try{
+  const lines=document.getElementById("dna").value.trim().split(/\r?\n/);
+  const header=lines[0].split("|");
+  if(header[0]!==">DNA"||header.length<3)throw Error("Invalid header");
+  fileName=decodeURIComponent(header[1]);
+  const size=Number(header[2]);
+  const seq=lines.slice(1).join("").toUpperCase().replace(/\s/g,"");
+  if(!Number.isSafeInteger(size)||size<0||seq.length!==size*4)
+   throw Error("Sequence length does not match file size");
+  const map={A:0,C:1,G:2,T:3};
+  const out=new Uint8Array(size);
+  for(let i=0;i<size;i++){
+   let v=0;
+   for(let j=0;j<4;j++){
+    const n=map[seq[i*4+j]];
+    if(n===undefined)throw Error("Invalid DNA letter");
+    v=(v<<2)|n;
+   }
+   out[i]=v;
+  }
+  save(out,fileName,"application/octet-stream");
+  document.getElementById("status").textContent=
+   "Decode successful! Original file downloaded.";
+ }catch(e){
+  document.getElementById("status").textContent="Error: "+e.message;
+ }
+}
+
+function save(data,name,type){
+ const blob=new Blob([data],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+</script>
+</body>
+</html>
